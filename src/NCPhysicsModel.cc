@@ -6,9 +6,9 @@
 #include "NCrystal/internal/utils/NCMath.hh"
 #include "NCrystal/internal/utils/NCMsg.hh"
 
+#include "NCrystal/factories/NCFactImpl.hh"
+
 #include <algorithm>
-#include <sys/stat.h>
-#include <fstream>
 
 //Until upstream provides an NCPLUGIN_MSG macro, we define it here (HOWEVER:
 //Note that it is better for the scattering process to simply emit some json
@@ -69,14 +69,7 @@ NCP::PhysicsModel NCP::PhysicsModel::createFromInfo(const NC::Info &info)
     }
 
     std::string filename = data.at(2).at(0);
-    std::string root_rel = "data/";
-    std::string rel_path = root_rel + filename;
-    NCPLUGIN_MSG("Input file: " << rel_path);
-    // check existence
-    struct stat buffer;
-    if (!(stat(rel_path.c_str(), &buffer) == 0))
-      NCRYSTAL_THROW2(BadInput, "The filename specified for the " << pluginNameUpperCase()
-                      << " plugin is invalid or the file could not be found in the data/ directory. ");
+    NCPLUGIN_MSG("Input file: " << filename);
     Model model = Model::FILE;
     return PhysicsModel(model, filename);
   } else if (data.at(1).at(0) == "PPF") {
@@ -147,15 +140,7 @@ NCP::PhysicsModel NCP::PhysicsModel::createFromInfo(const NC::Info &info)
       return PhysicsModel(model, param);
     } else {
       std::string filename = data.at(2).at(0);
-      std::string root_rel = "data/";
-      std::string rel_path = root_rel + filename;
-      NCPLUGIN_MSG("Input file: " << rel_path);
-      // check existence:
-      struct stat buffer;
-      if (!(stat(rel_path.c_str(), &buffer) == 0)) {
-        NCRYSTAL_THROW2(BadInput, "The filename specified for the " << pluginNameUpperCase()
-                        << " plugin is invalid or the file could not be found in the data/ directory. ");
-      }
+      NCPLUGIN_MSG("Input file: " << filename);
       // CHECK THE INPUT PARAM
       return PhysicsModel(model, filename);
     }
@@ -164,6 +149,17 @@ NCP::PhysicsModel NCP::PhysicsModel::createFromInfo(const NC::Info &info)
                     << " section (see the plugin readme for more info).");
   }
 };
+
+namespace {
+  NC::TextDataSP readInputFile( const std::string& filename )
+  {
+    // Read through NCrystal, not stat()+ifstream, so that the name resolves
+    // like file names in cfg-strings (relative or absolute path, plugin data,
+    // in-memory files), and the plugin works where no file system is at hand,
+    // such as in the browser.
+    return NC::FactImpl::createTextData( filename );
+  }
+}
 
 NCP::PhysicsModel::PhysicsModel(Model model, std::string filename)
   : m_model(model),
@@ -175,47 +171,25 @@ NCP::PhysicsModel::PhysicsModel(Model model, std::string filename)
       case Model::FILE:
         {
           //Parse the input file and create the vector with the q, Iq info
-          std::string root_rel = "data/";
-          std::string rel_path = root_rel+filename;
-          std::ifstream input_file(rel_path);
-          if(input_file) {
+          for ( auto& line : *readInputFile( filename ) ) {
             double temp_x, temp_y;
-            std::string line;
-            while (std::getline(input_file, line)){
-              std::istringstream iss(line);
-              iss >> temp_x >> temp_y;
-              q.push_back(temp_x);
-              IofQ.push_back(temp_y);
-            }
-          } else {
-            NCRYSTAL_THROW2( BadInput,rel_path << ": Invalid data file for the "<<pluginNameUpperCase()
-                             <<" plugin" );
+            std::istringstream iss(line);
+            iss >> temp_x >> temp_y;
+            q.push_back(temp_x);
+            IofQ.push_back(temp_y);
           }
           break;
         }
       case Model::HSFBA:
         {
           NC::VectD Rs,freq;
-          std::string root_rel = "data/";
-          std::string rel_path = root_rel + filename;
-          std::ifstream input_file(rel_path);
-          if (input_file)
-            {
-              double temp_x, temp_y;
-              std::string line;
-              while (std::getline(input_file, line))
-                {
-                  std::istringstream iss(line);
-                  iss >> temp_x >> temp_y;
-                  Rs.push_back(temp_x);
-                  freq.push_back(temp_y);
-                }
-            }
-          else
-            {
-              NCRYSTAL_THROW2(BadInput, rel_path << ": Invalid data file for the " << pluginNameUpperCase()
-                              << " plugin");
-            }
+          for ( auto& line : *readInputFile( filename ) ) {
+            double temp_x, temp_y;
+            std::istringstream iss(line);
+            iss >> temp_x >> temp_y;
+            Rs.push_back(temp_x);
+            freq.push_back(temp_y);
+          }
 
           //Generate vector of data q and IofQ
           double q_min = std::log10(1e-6);

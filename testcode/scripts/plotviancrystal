@@ -154,12 +154,12 @@ customsection2='@CUSTOM_%s\n  %g\n %s\n %g %g %g %g %g %g'% ( "SANSND",
 customsection3='@CUSTOM_%s\n  %g\n %s\n %s'% ( "SANSND", 
                                        version,
                                        "FILE",
-                                      "teshi.dat")
+                                      "data/teshi.dat")
 
 customsection4='@CUSTOM_%s\n  %g\n %s\n %s'% ( "SANSND", 
                                        version,
                                        "HSFBA",
-                                        "teshi_R_dist")
+                                        "data/teshi_R_dist.dat")
 
 customsection5='@CUSTOM_%s\n  %g\n %s\n %s'% ( "SANSND", 
                                        version,
